@@ -127,15 +127,39 @@ function familyCountLabel(role: SummaryRole, count: number) {
   return `${words[count] ?? count} ${noun}`;
 }
 
-export function gameFamilySummary(settings: FamilySettings, family?: SimulationFamilyMember[], birth?: BirthDetails | null) {
+export function visibleLivingFamily(family: SimulationFamilyMember[]) {
+  const members = new Map(family.map((person) => [person.id, person]));
+  return [...members.values()].filter((person) => person.alive && (
+    person.role === 'mother'
+    || person.role === 'father'
+    || (person.contact?.status !== 'NO_CONTACT'
+      && (person.role === 'friend' || person.contact?.status !== 'RARE_CONTACT'))
+  ));
+}
+
+export function currentPartnerId(adult: AdultLife) {
+  const relationship = adult.partnership;
+  if (!relationship) return null;
+  const { status, partnerId } = relationship;
+  return status === 'DATING' || status === 'COHABITING' || status === 'MARRIED' ? partnerId : null;
+}
+
+export function gameFamilySummary(
+  settings: FamilySettings,
+  family?: SimulationFamilyMember[],
+  birth?: BirthDetails | null,
+  adult?: AdultLife | null,
+) {
   const counts: Partial<Record<SummaryRole, number>> = {};
   let legacyFamily: string | undefined;
   const add = (role: SummaryRole, count = 1) => {
     counts[role] = (counts[role] ?? 0) + count;
   };
   if (family !== undefined) {
-    for (const person of new Map(family.map((member) => [member.id, member])).values()) {
-      if (!person.alive || !Object.hasOwn(familySummaryLabels, person.role)) continue;
+    const partnerId = adult ? currentPartnerId(adult) : null;
+    for (const person of visibleLivingFamily(family)) {
+      if (!Object.hasOwn(familySummaryLabels, person.role)) continue;
+      if (person.role === 'partner' && adult && person.id !== partnerId) continue;
       const role = person.role === 'sibling'
         ? person.sex === 'MALE' ? 'brother' : person.sex === 'FEMALE' ? 'sister' : 'sibling'
         : person.role as SummaryRole;
@@ -219,13 +243,18 @@ export function gameFamilyFacts(
 }
 
 export function toServerFamily(family: SimulationFamilyMember[], adult?: AdultLife | null): PresentedPerson[] {
+  const partnerId = adult ? currentPartnerId(adult) : null;
   return family.map((person) => {
     const npc = adult?.npcs[person.id];
     const occupation = npc ? npc.occupation : person.occupation;
+    const formerPartner = person.alive && person.role === 'partner' && adult && person.id !== partnerId;
+    const roleLabel = formerPartner
+      ? person.sex === 'FEMALE' ? 'Бывшая партнёрша' : 'Бывший партнёр'
+      : roles[person.role] ?? person.role;
     return {
       id: person.id,
       name: person.name,
-      role: [roles[person.role] ?? person.role, person.alive ? null : person.sex === 'FEMALE' ? 'умерла' : person.sex === 'MALE' ? 'умер' : 'нет в живых']
+      role: [roleLabel, person.alive ? null : person.sex === 'FEMALE' ? 'умерла' : person.sex === 'MALE' ? 'умер' : 'нет в живых']
         .filter(Boolean).join(' · '),
       age: person.age,
       alive: person.alive,

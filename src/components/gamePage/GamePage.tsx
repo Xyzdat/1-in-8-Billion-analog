@@ -19,7 +19,7 @@ import LifeSlideshow from '../lifeSlideshow/LifeSlideshow';
 import RollingNumber from '../rollingNumber/RollingNumber';
 import EventConsequences from './EventConsequences';
 import EngineCredit from '../bearthSetupPage/EngineCredit';
-import FamilyScene from './FamilyScene';
+import GameScene from './GameScene';
 import relationshipIcon from '../../assets/game-relationships.png';
 import YearFocus, { ServerYearFocus } from './YearFocus';
 import YearProgress from './YearProgress';
@@ -189,7 +189,7 @@ function GameView({ settings, birthYear, game, local, serverFinances, serverFami
       id: 'pets', label: 'Домашние животные', value: petNames.join(', ') || settings.pets,
     }] : []),
   ];
-  const familySummary = gameFamilySummary(settings, serverFamily, serverBirthDetails);
+  const familySummary = gameFamilySummary(settings, serverFamily, serverBirthDetails, serverAdult);
   const housingLabel = currentSettings.housing?.split(/\s*·\s*(?=электричество|без электричества)/iu)[0];
 
   return (
@@ -244,9 +244,11 @@ function GameView({ settings, birthYear, game, local, serverFinances, serverFami
       {requestStatus}
 
       <section className={styles.game__family}>
-        <FamilyScene
+        <GameScene
+          key={sessionId}
           settings={settings}
           age={game.age}
+          mockCareer={local?.game.events.filter((event) => event.career).at(-1)?.career}
           family={serverFamily}
           birth={serverBirthDetails}
           mock={Boolean(local)}

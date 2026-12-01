@@ -1,4 +1,6 @@
 import type { HighlightSlide, Session } from '../api/sessionTypes.ts';
+import { getLifeBackdrop } from './lifeBackdrop.ts';
+import type { LifeBackdrop } from './lifeBackdrop.ts';
 
 export const LIFE_SLIDE_MS = 5000;
 export const LIFE_INTRO_MS = 6200;
@@ -12,6 +14,30 @@ export function finalLifeSlides(session: Session): HighlightSlide[] {
   return session.state.status === 'COMPLETE' && session.highlights?.status === 'FINAL'
     ? session.highlights.slides
     : [];
+}
+
+export function lifeSlideBackdrop(slide: HighlightSlide, session: Session): LifeBackdrop {
+  const { age, domain, month } = slide;
+  if (age < 18) return getLifeBackdrop(age);
+
+  if (domain === 'LATER_LIFE') return 'retirement';
+  if (domain === 'EDUCATION') return 'campus';
+  if (domain === 'CAREER' || domain === 'BUSINESS') return 'work';
+
+  const adult = session.simulation?.adult;
+  const career = adult?.career;
+  if (career?.status === 'RETIRED' && career.beganMonth <= month) return 'retirement';
+
+  const education = adult?.education;
+  if (education?.startedMonth != null && education.startedMonth <= month
+    && ((education.completesMonth !== null && month < education.completesMonth)
+      || (education.completesMonth === null && education.status === 'IN_PROGRESS'))) {
+    return 'campus';
+  }
+  if (career?.history.some((job) => job.beganMonth <= month && (job.endedMonth === null || month < job.endedMonth))) {
+    return 'work';
+  }
+  return getLifeBackdrop(age);
 }
 
 export function restoreLifeFilmPosition(

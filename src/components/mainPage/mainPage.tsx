@@ -23,7 +23,12 @@ function MainPage({ onStart, onContinue, onMockStart, busy, failure, resumeMessa
 
   return (
     <div className={styles.mainPageWrapper}>
-      <main className={styles.mainPage} ref={scrollContainerRef}>
+      <main
+        className={styles.mainPage}
+        ref={scrollContainerRef}
+        tabIndex={-1}
+        data-page-scroll
+      >
         <HeroSlideshow />
         <div className={styles.mainPage__content}>
           <section className={styles.mainPage__intro}>

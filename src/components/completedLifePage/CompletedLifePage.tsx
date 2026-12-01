@@ -5,7 +5,7 @@ import LifeCards from '../lifeCards/LifeCards';
 import LifeRecord from './LifeRecord';
 import LifeSlideshow from '../lifeSlideshow/LifeSlideshow';
 import { finalLifeSlides } from '../../game/lifeFilm';
-import heroImage from '../../assets/completed-life-hero.png';
+import heroImage from '../../assets/completed-life-neutral.jpg';
 import starIcon from '../../assets/completed-life-star.svg';
 import styles from './CompletedLifePage.module.scss';
 
@@ -57,7 +57,7 @@ export default function CompletedLifePage({ id, onStart, onHome }: Props) {
   return (
     <main className={styles.completedLife}>
       <div className={styles.completedLife__hero}>
-        <img src={heroImage} alt="Иллюстрация памяти о прожитой жизни" />
+        <img src={heroImage} alt="Раскрытый фотоальбом в комнате на закате" />
       </div>
       <div className={styles.completedLife__content}>
         {loading && (

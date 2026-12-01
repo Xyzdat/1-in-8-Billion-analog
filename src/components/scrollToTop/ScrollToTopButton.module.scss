@@ -1,0 +1,115 @@
+.scrollToTop {
+  position: fixed;
+  z-index: 3;
+  right: max(16px, calc((100% - 430px) / 2 + 16px), env(safe-area-inset-right));
+  bottom: max(112px, calc(96px + env(safe-area-inset-bottom)));
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #000000;
+  transform: translateX(48px) scale(0.42, 0.7);
+  transform-origin: right center;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  isolation: isolate;
+  transition:
+    transform 280ms cubic-bezier(0.55, 0.08, 0.72, 0.53),
+    opacity 180ms ease-in 70ms,
+    visibility 0s linear 280ms;
+
+  &--visible {
+    transform: none;
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition: none;
+  }
+
+  &--withoutNavbar {
+    bottom: max(16px, env(safe-area-inset-bottom));
+  }
+
+  :global(body:has(dialog:modal)) &--page {
+    visibility: hidden;
+  }
+
+  &::before {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 999px;
+    background: #ffffff;
+    box-shadow: 0 4px 16px rgba(38, 49, 75, 0.18);
+    content: '';
+  }
+
+  &--visible::before {
+    animation: scroll-to-top-pop 520ms cubic-bezier(0.27, 0.63, 0.35, 1) both;
+  }
+
+  &--visible &__icon {
+    transform-origin: center;
+    animation: scroll-to-top-arrow 240ms ease-out 190ms both;
+  }
+
+  &--visible:active {
+    transform: scale(0.94);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &--visible::before,
+    &--visible &__icon {
+      animation: none;
+    }
+  }
+}
+
+@keyframes scroll-to-top-pop {
+  0% {
+    inset: 9px 0 9px 10px;
+    opacity: 0;
+    transform: translateX(52px);
+  }
+
+  32% {
+    inset: 9px 0 9px -24px;
+    opacity: 1;
+    transform: translateX(7px);
+  }
+
+  62% {
+    inset: 1px 0 1px 2px;
+    transform: translateX(-3px);
+  }
+
+  80% {
+    inset: 0 0 0 -2px;
+    transform: translateX(1px);
+  }
+
+  100% {
+    inset: 0;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes scroll-to-top-arrow {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}

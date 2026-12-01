@@ -61,6 +61,46 @@ test('deceased and disconnected relatives disappear, parents remain despite thei
     new Set(['relative:mom', 'relative:partner', 'relative:child', 'protagonist']));
 });
 
+test('scenes use the current partner by server ID and lay out only the people present', () => {
+  const family = [
+    { ...parent, id: 'mom' },
+    { ...parent, id: 'ex', role: 'partner' },
+    { ...parent, id: 'current', role: 'partner' },
+    { ...parent, id: 'child', role: 'child', age: 6 },
+  ];
+  const adult = { partnership: { partnerId: 'current', status: 'DATING' }, npcs: {} };
+  const ids = (backdrop, overrides = {}) => render({ age: 28, family, adult, backdrop, ...overrides })
+    .map((person) => person.id).sort();
+
+  assert.deepEqual(ids('home'), ['protagonist', 'relative:child', 'relative:current', 'relative:mom']);
+  assert.deepEqual(ids('park'), ['protagonist', 'relative:child', 'relative:current']);
+  assert.deepEqual(ids('retirement'), ids('park'));
+  for (const backdrop of ['work', 'campus']) assert.deepEqual(ids(backdrop), ['protagonist']);
+  assert.deepEqual(ids('park', { adult: { ...adult, partnership: { ...adult.partnership, status: 'DIVORCED' } } }),
+    ['protagonist', 'relative:child']);
+  assert.deepEqual(ids('park', { family: [family[0]] }), ['protagonist', 'relative:mom']);
+  assert(!ids('home', { family: family.map((person) => person.id === 'current' ? { ...person, alive: false } : person) })
+    .some((id) => id.endsWith(':current') || id.endsWith(':ex')));
+});
+
+test('school shows a stable and varied class of children that grows with the hero', () => {
+  const options = { backdrop: 'school', age: 7, sessionId: 'class-a', family: [parent] };
+  const first = render(options);
+  const later = render({ ...options, age: 13 });
+  const classmates = first.filter((person) => person.id.startsWith('classmate:'));
+
+  assert(classmates.length >= 3 && classmates.length <= 5);
+  assert.equal(first.length, classmates.length + 1);
+  assert.equal(first.at(-1).id, 'protagonist');
+  assert(new Set(classmates.map((person) => person.appearance.id)).size > 1);
+  assert(classmates.every((person) => /^(girl|boy)-age-06$/.test(person.sprite)));
+  assert(later.filter((person) => person.id.startsWith('classmate:')).every((person) => /^(girl|boy)-age-10$/.test(person.sprite)));
+  assert.deepEqual(later.map(({ id, appearance }) => ({ id, appearance })), first.map(({ id, appearance }) => ({ id, appearance })));
+  assert.deepEqual(render({ ...options, backdrop: 'work' }).map((person) => person.id), ['protagonist']);
+  assert.deepEqual(render(structuredClone(options)), first);
+  assert.notDeepEqual(render({ ...options, sessionId: 'class-b' }), first);
+});
+
 test('the protagonist grows through the available stages using the original character sex', () => {
   const expected = [[0, 'newborn'], [2, 'newborn'], [3, 'girl-age-03'], [6, 'girl-age-06'],
     [10, 'girl-age-10'], [17, 'girl-age-10'], [18, 'adult-woman-01'], [80, 'adult-woman-01']];

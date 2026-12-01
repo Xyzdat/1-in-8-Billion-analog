@@ -12,6 +12,41 @@ export type FamilyAppearance = {
   colors: Record<FamilyColorSlot, string>;
 };
 
+export type FamilyAgeStage = 'young' | 'mature' | 'senior' | 'elder';
+
+export function getFamilyAgeStage(age: number | null): FamilyAgeStage {
+  if (age == null || !Number.isFinite(age) || age < 45) return 'young';
+  if (age < 65) return 'mature';
+  if (age < 80) return 'senior';
+  return 'elder';
+}
+
+function mixColor(original: string, tint: string, weight: number) {
+  const channels = [1, 3, 5].map((offset) => {
+    const from = parseInt(original.slice(offset, offset + 2), 16);
+    const to = parseInt(tint.slice(offset, offset + 2), 16);
+    return Math.round(from + (to - from) * weight).toString(16).padStart(2, '0');
+  });
+  return `#${channels.join('')}`;
+}
+
+const greyHair = {
+  mature: { base: 0.18, shade: 0.12, light: 0.55 },
+  senior: { base: 0.76, shade: 0.65, light: 0.88 },
+  elder: { base: 0.95, shade: 0.88, light: 1 },
+} as const;
+
+export function getFamilyAgeColors(colors: FamilyAppearance['colors'], stage: FamilyAgeStage): FamilyAppearance['colors'] {
+  if (stage === 'young') return colors;
+  const { base, shade, light } = greyHair[stage];
+  return {
+    ...colors,
+    hair: mixColor(colors.hair, '#d6d3d0', base),
+    hairShade: mixColor(colors.hairShade, '#a29fa5', shade),
+    hairLight: mixColor(colors.hairLight, '#f2eee7', light),
+  };
+}
+
 // Keep the v1 palette order and IDs stable: existing lives derive their appearance from it.
 const skinTones = [
   { id: 'light', base: '#f0cbb0', shade: '#d2a289', mouth: '#b8887c' },

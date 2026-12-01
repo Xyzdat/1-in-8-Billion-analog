@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import ScrollToTopButton from '../scrollToTop/ScrollToTopButton';
 import { locations, parameterFields } from '../../mocks/parameterOptions';
 import type { ParameterOption } from '../../mocks/parameterOptions';
 import type { SettingKey } from '../../types/character';
@@ -39,6 +40,7 @@ export default function ParameterModal({
   const [query, setQuery] = useState(allowCustomValue ? value : '');
   const [filter, setFilter] = useState('Все');
   const dialog = useRef<HTMLDialogElement>(null);
+  const panel = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     const element = dialog.current;
@@ -78,6 +80,8 @@ export default function ParameterModal({
       }}
     >
       <form
+        ref={panel}
+        tabIndex={-1}
         className={styles.parameterModal__panel}
         onSubmit={(event) => {
           event.preventDefault();
@@ -216,6 +220,7 @@ export default function ParameterModal({
           Выбрать
         </button>
       </form>
+      <ScrollToTopButton scrollContainerRef={panel} withNavbar={false} />
     </dialog>,
     document.body,
   );

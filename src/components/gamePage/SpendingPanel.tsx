@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import ScrollToTopButton from '../scrollToTop/ScrollToTopButton';
 import { getShopItems, petNames, shopSections } from '../../mocks/spendingCatalog';
 import type { ShopSection } from '../../mocks/spendingCatalog';
 import type { Purchase } from '../../game/spending';
@@ -178,6 +179,7 @@ export default function SpendingPanel(props: Props) {
         </button>
         <button className={styles.spending__back} type="button" onClick={onClose}>Назад</button>
       </div>
+      <ScrollToTopButton scrollContainerRef={dialogRef} />
     </dialog>,
     document.body,
   );

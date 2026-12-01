@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import ScrollToTopButton from '../scrollToTop/ScrollToTopButton';
 import styles from './SpendingPanel.module.scss';
 
 type Props = {
@@ -64,6 +65,7 @@ export default function SpendingDialog({
         </header>
         {children}
       </div>
+      <ScrollToTopButton scrollContainerRef={dialogRef} />
     </dialog>,
     document.body,
   );

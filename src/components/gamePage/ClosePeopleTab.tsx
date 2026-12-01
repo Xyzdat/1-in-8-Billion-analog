@@ -3,7 +3,7 @@ import { childhoodFriend, closePeople, siblingNames } from '../../mocks/gameTabs
 import type { ClosePerson } from '../../mocks/gameTabs';
 import type { PersonId } from '../../mocks/lifeEconomy';
 import type { AdultLife, SimulationFamilyMember } from '../../api/sessionTypes';
-import { toServerFamily } from '../../game/serverPresentation';
+import { toServerFamily, visibleLivingFamily } from '../../game/serverPresentation';
 import type { PresentedPerson } from '../../game/serverPresentation';
 import styles from './GameTabs.module.scss';
 
@@ -97,12 +97,7 @@ function mockPeople({ settings, age, closeness }: MockProps) {
 }
 
 function serverPeople(people: SimulationFamilyMember[], adult?: AdultLife | null) {
-  const living = people.filter((person) => person.alive && (
-    person.role === 'mother'
-    || person.role === 'father'
-    || (person.contact?.status !== 'NO_CONTACT'
-      && (person.role === 'friend' || person.contact?.status !== 'RARE_CONTACT'))
-  ));
+  const living = visibleLivingFamily(people);
   const family = toServerFamily(living.filter((person) => person.role !== 'friend'), adult);
 
   return {

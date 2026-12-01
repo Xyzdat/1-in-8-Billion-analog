@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gameFamilyFacts, gameFamilySummary } from '../src/game/serverPresentation.ts';
+import { gameFamilyFacts, gameFamilySummary, toServerFamily, visibleLivingFamily } from '../src/game/serverPresentation.ts';
 import { birthAndLifeSession } from './fixtures/birthAndLifeSession.mjs';
+import { adultSession } from './fixtures/adultSession.mjs';
 
 test('game family facts show parents with their names and professions without repeating the name', () => {
   const family = birthAndLifeSession().simulation.family.filter((person) => ['mother', 'father'].includes(person.role));
@@ -129,4 +130,27 @@ test('family captions support two same-role parents and old or mock saves withou
   assert.equal(gameFamilySummary({}), '');
   assert.equal(gameFamilySummary({ family: 'Семья опекунов', siblings: 'Одна сестра' }), 'Семья опекунов, сестра');
   assert.equal(gameFamilySummary({ family: 'Нет данных' }), '');
+});
+
+test('only the current partner is counted even when previous partners stay in touch', () => {
+  const { simulation } = adultSession();
+  const { adult } = simulation;
+  const current = simulation.family.find((person) => person.id === adult.partnership.partnerId);
+  const contact = (status) => ({ status, trackedSinceMonth: 216, lastContactMonth: null, statusSinceMonth: 240, reason: 'TIME_APART' });
+  const family = [
+    { ...current, id: 'former-1', contact: contact('IN_TOUCH') },
+    { ...current, id: 'former-2', contact: contact('NO_CONTACT') },
+    current,
+  ];
+
+  assert.equal(gameFamilySummary({}, family, null, adult), 'партнёр');
+  assert.deepEqual(
+    toServerFamily(visibleLivingFamily(family), adult).map(({ id, role }) => [id, role]),
+    [['former-1', 'Бывшая партнёрша'], [current.id, 'Партнёр']],
+  );
+  assert.equal(gameFamilySummary({}, [{ ...current, contact: contact('RARE_CONTACT') }], null, adult), '');
+  assert.equal(gameFamilySummary({}, family, null, { ...adult, partnership: null }), '');
+  for (const status of ['SEPARATED', 'DIVORCED', 'WIDOWED']) {
+    assert.equal(gameFamilySummary({}, family, null, { ...adult, partnership: { ...adult.partnership, status } }), '');
+  }
 });

@@ -7,8 +7,9 @@ import GeneratedBirthPage from './components/bearthSetupPage/GeneratedBirthPage'
 import ChangeParametersPage from './components/changeParametersPage/changeParametersPage.tsx';
 import GamePage from './components/gamePage/GamePage';
 import CompletedLifePage from './components/completedLifePage/CompletedLifePage';
+import ScrollToTopButton from './components/scrollToTop/ScrollToTopButton';
 import { completedLifeId, completedLifePrefix } from './game/completedLives';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { initialSettings, initialStats } from './mocks/mockData';
 import { useServerLife } from './game/useServerLife';
 import { toCharacterChanges, toCharacterParameters } from './api/characterMapper';
@@ -28,6 +29,7 @@ function App() {
   const [characterStats, setCharacterStats] = useState(initialStats);
   const [resumeMessage, setResumeMessage] = useState('');
   const [archiveId, setArchiveId] = useState(() => completedLifeId(window.location.hash));
+  const contentRef = useRef(null);
   const serverLife = useServerLife();
   const { connect } = serverLife;
 
@@ -139,15 +141,16 @@ function App() {
   }
 
   const isChangeParameters = page === 'changeParameters' || page === 'generatedParameters';
+  const hasNavbar = page !== 'birthplace' && page !== 'generating';
   const generatedParameters = serverLife.session ? toCharacterParameters(serverLife.session) : null;
 
   return (
     <div className="app-container">
-      {!isChangeParameters && page !== 'birthplace' && page !== 'generating' && (
+      {!isChangeParameters && hasNavbar && (
         <Header onItemClick={goHome} />
       )}
 
-      <div className="app-content">
+      <div className="app-content" ref={contentRef} tabIndex={-1}>
         {page === 'home' && (
           <Mainpage
             onStart={generateLife}
@@ -267,7 +270,12 @@ function App() {
           />
         )}
       </div>
-      {page !== 'birthplace' && page !== 'generating' && <Navbar />}
+      <ScrollToTopButton
+        key={page}
+        pageRef={contentRef}
+        withNavbar={hasNavbar}
+      />
+      {hasNavbar && <Navbar />}
     </div>
     
   );

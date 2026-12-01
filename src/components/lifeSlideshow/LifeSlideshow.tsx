@@ -54,7 +54,7 @@ export default function LifeSlideshow({ session, finances, automatic = false, on
             <DeathIntro session={session} finances={finances} />
           ) : slide && (
             <>
-              <HighlightSlide key={slide.id} slide={slide} />
+              <HighlightSlide key={slide.id} slide={slide} session={session} />
               <div
                 className={styles.lifeFilm__progress}
                 role="progressbar"

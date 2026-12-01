@@ -1,9 +1,11 @@
 import type { AdultLife, BirthDetails, SimulationFamilyMember } from '../api/sessionTypes.ts';
 import { closePeople, siblingNames } from '../mocks/gameTabs.ts';
-import { getFamilyAppearance, withFamilySkin } from './familyAppearance.ts';
-import type { FamilyAppearance } from './familyAppearance.ts';
+import { getFamilyAgeStage, getFamilyAppearance, withFamilySkin } from './familyAppearance.ts';
+import type { FamilyAgeStage, FamilyAppearance } from './familyAppearance.ts';
 import { resolveFamilySkinTones } from './familySkin.ts';
 import type { FamilySkinPerson, FamilySkinTones } from './familySkin.ts';
+import type { LifeBackdrop } from './lifeBackdrop.ts';
+import { currentPartnerId, visibleLivingFamily } from './serverPresentation.ts';
 
 type Sex = 'MALE' | 'FEMALE';
 type SpriteSex = 'man' | 'woman';
@@ -28,6 +30,14 @@ const spriteSizes: Record<FamilySpriteId, { width: number; height: number; left:
   newborn: { width: 38, height: 30, left: false },
 };
 
+const classroomPositions = [
+  { center: 60, floor: 115, scale: 0.9 },
+  { center: 197, floor: 115, scale: 0.9 },
+  { center: 92, floor: 102, scale: 0.8 },
+  { center: 163, floor: 104, scale: 0.8 },
+  { center: 225, floor: 123, scale: 0.95 },
+] as const;
+
 export type FamilySceneSettings = {
   name: string;
   gender?: string | null;
@@ -46,6 +56,7 @@ export type FamilySceneInput = {
   countryCode?: string | null;
   adult?: AdultLife | null;
   skinTones?: FamilySkinTones;
+  backdrop?: LifeBackdrop;
 };
 
 type ScenePerson = {
@@ -54,6 +65,7 @@ type ScenePerson = {
   age: number | null;
   sex: Sex | null;
   parent: boolean;
+  role?: string;
   variant?: number;
 };
 
@@ -66,6 +78,8 @@ export type PositionedFamilySprite = {
   width: number;
   height: number;
   flip: boolean;
+  nativeLeft: boolean;
+  ageStage: FamilyAgeStage;
   appearance: FamilyAppearance;
 };
 
@@ -92,25 +106,38 @@ function sexOf(person: Pick<SimulationFamilyMember, 'role' | 'sex'>): Sex | null
   return person.sex ?? null;
 }
 
-function serverPeople(family: SimulationFamilyMember[]): ScenePerson[] {
+function serverPeople(family: SimulationFamilyMember[], adult?: AdultLife | null): ScenePerson[] {
   const unique = [...new Map(family.map((person) => [person.id, person])).values()]
     .sort((first, second) => first.id.localeCompare(second.id));
   // Keep deceased parents in the variant order, so surviving parents keep their appearance.
   const parents = unique.filter((person) => isParent(person.role));
+  const living = visibleLivingFamily(unique);
+  const legacyPartners = living.filter((person) => person.role === 'partner');
+  const partnerId = adult ? currentPartnerId(adult) : legacyPartners.length === 1 ? legacyPartners[0].id : null;
 
-  return unique.filter((person) => Object.hasOwn(roleLabels, person.role)
-    && person.alive
-    && (isParent(person.role) || person.contact == null || person.contact.status === 'IN_TOUCH'))
+  return living.filter((person) => Object.hasOwn(roleLabels, person.role)
+    && (person.role !== 'partner' || person.id === partnerId))
     .map((person) => ({
       id: `relative:${person.id}`,
       label: `${roleLabels[person.role]}: ${person.name}`,
       age: person.age,
       sex: sexOf(person),
       parent: isParent(person.role),
+      role: person.role,
       variant: isParent(person.role)
         ? parents.filter((parent) => sexOf(parent) === sexOf(person)).findIndex((parent) => parent.id === person.id)
         : undefined,
     }));
+}
+
+function sceneRelatives(input: FamilySceneInput, family: ScenePerson[]): ScenePerson[] {
+  const backdrop = input.backdrop ?? 'home';
+  if (backdrop === 'home') return family;
+  if (backdrop !== 'park' && backdrop !== 'retirement') return [];
+  if (input.family === undefined && !input.mock) return [];
+
+  const household = family.filter((person) => person.role === 'partner' || person.role === 'child');
+  return household.length ? household : family;
 }
 
 function siblingSexes(value: string | null | undefined): (Sex | null)[] {
@@ -206,13 +233,30 @@ function fallbackPeople({ settings, birth, age, mock }: FamilySceneInput): Scene
   return result;
 }
 
-function stableVariant(id: string) {
+function sceneHash(id: string) {
   let hash = 0;
   for (const letter of id) hash = (hash * 31 + letter.codePointAt(0)!) >>> 0;
-  return hash % 2;
+  return hash;
 }
 
-function sceneSkinTones(input: FamilySceneInput, fallback: ScenePerson[]): FamilySkinTones {
+function schoolClassmates(input: FamilySceneInput, age: number): ScenePerson[] {
+  const life = input.sessionId ?? JSON.stringify([input.settings.name, input.countryCode ?? input.settings.country]);
+  const classSeed = sceneHash(`school:${life}`);
+  const count = 3 + classSeed % (classroomPositions.length - 2);
+
+  return Array.from({ length: count }, (_, index) => {
+    const female = sceneHash(`${index}:school:${life}`) % 2 === 0;
+    return {
+      id: `classmate:${classSeed}:${index}`,
+      label: female ? 'Одноклассница' : 'Одноклассник',
+      age,
+      sex: female ? 'FEMALE' : 'MALE',
+      parent: false,
+    };
+  });
+}
+
+function sceneSkinTones(input: FamilySceneInput, fallback: ScenePerson[], classmates: ScenePerson[]): FamilySkinTones {
   const countryCode = input.countryCode ?? input.settings.country;
   const toSceneId = (id: string) => id === 'character' ? 'protagonist' : `relative:${id}`;
   const records: FamilySkinPerson[] = [];
@@ -244,6 +288,9 @@ function sceneSkinTones(input: FamilySceneInput, fallback: ScenePerson[]): Famil
     }
   }
 
+  for (const person of classmates) {
+    records.push({ id: person.id, parentIds: [], countryCode });
+  }
   records.push({ id: 'protagonist', parentIds, countryCode });
   return resolveFamilySkinTones(records, input.sessionId, countryCode, input.skinTones);
 }
@@ -253,7 +300,7 @@ function spriteFor(person: ScenePerson): FamilySpriteId {
   const age = person.age ?? 6;
   if (!person.parent && age < 3) return 'newborn';
   if (person.parent || age >= 18) {
-    const variant = ((person.variant ?? stableVariant(person.id)) % 2 + 1) as 1 | 2;
+    const variant = ((person.variant ?? sceneHash(person.id)) % 2 + 1) as 1 | 2;
     return `adult-${female ? 'woman' : 'man'}-0${variant}`;
   }
   return `${female ? 'girl' : 'boy'}-age-${age < 6 ? '03' : age < 10 ? '06' : '10'}`;
@@ -283,18 +330,27 @@ function position(
     width,
     height,
     flip: sprite !== 'newborn' && (center > familySceneSize.width / 2) !== size.left,
+    nativeLeft: size.left,
+    ageStage: getFamilyAgeStage(person.age),
     appearance: getFamilyAppearance(sessionId, person.id),
   };
 }
 
 export function buildFamilyScene(input: FamilySceneInput): PositionedFamilySprite[] {
   const age = Number.isFinite(input.age) ? Math.max(0, input.age) : 0;
-  const people = input.family !== undefined ? serverPeople(input.family) : fallbackPeople({ ...input, age });
+  const family = input.family !== undefined ? serverPeople(input.family, input.adult) : fallbackPeople({ ...input, age });
+  const people = sceneRelatives(input, family);
+  const classmates = input.backdrop === 'school' ? schoolClassmates(input, age) : [];
   const parents = people.filter((person) => person.parent);
   const relatives = people.filter((person) => !person.parent);
   const positioned: PositionedFamilySprite[] = [];
 
-  if (people.length <= 5 && parents.length <= 2 && relatives.length <= 3) {
+  if (classmates.length) {
+    classmates.forEach((person, index) => {
+      const { center, floor, scale } = classroomPositions[index];
+      positioned.push(position(person, center, floor, scale, input.sessionId));
+    });
+  } else if (people.length <= 5 && parents.length <= 2 && relatives.length <= 3) {
     parents.forEach((person, index) => {
       positioned.push(position(person, parents.length === 1 ? 62 : index === 0 ? 42 : 214, 117, 1, input.sessionId));
     });
@@ -329,7 +385,7 @@ export function buildFamilyScene(input: FamilySceneInput): PositionedFamilySprit
     parent: false,
     variant: 0,
   }, 128, 124, 1, input.sessionId));
-  const skinTones = sceneSkinTones(input, people);
+  const skinTones = sceneSkinTones(input, family, classmates);
   return positioned.map((person) => ({
     ...person,
     appearance: withFamilySkin(person.appearance, skinTones[person.id]),
