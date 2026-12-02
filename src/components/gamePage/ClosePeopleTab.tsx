@@ -1,3 +1,5 @@
+import { useId, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import type { CharacterSettings } from '../../types/character';
 import { childhoodFriend, closePeople, siblingNames } from '../../mocks/gameTabs';
 import type { ClosePerson } from '../../mocks/gameTabs';
@@ -5,6 +7,9 @@ import type { PersonId } from '../../mocks/lifeEconomy';
 import type { AdultLife, SimulationFamilyMember } from '../../api/sessionTypes';
 import { toServerFamily, visibleLivingFamily } from '../../game/serverPresentation';
 import type { PresentedPerson } from '../../game/serverPresentation';
+import { formatServerMoney } from '../../game/financePresentation';
+import RelationshipActions from './RelationshipActions';
+import type { RelationshipContext } from './RelationshipActions';
 import styles from './GameTabs.module.scss';
 
 type MockProps = {
@@ -13,9 +18,20 @@ type MockProps = {
   closeness: Record<PersonId, number>;
 };
 
-type Props = MockProps | { family: SimulationFamilyMember[]; adult?: AdultLife | null };
+type Props = MockProps | {
+  family: SimulationFamilyMember[];
+  adult?: AdultLife | null;
+  interactions?: RelationshipContext;
+  balance?: number | null;
+};
 
-function PersonCard({ person }: { person: PresentedPerson }) {
+function PersonCard({ person, interactions, expanded = false, onToggle }: {
+  person: PresentedPerson;
+  interactions?: RelationshipContext;
+  expanded?: boolean;
+  onToggle?: () => void;
+}) {
+  const panelId = useId();
   const personAge = person.age;
   const closeness = person.closeness;
   const ageLabel = personAge % 10 === 1 && personAge % 100 !== 11
@@ -27,23 +43,43 @@ function PersonCard({ person }: { person: PresentedPerson }) {
   return (
     <article
       className={`${styles.people__person}${person.alive ? '' : ` ${styles['people__person--deceased']}`}`}
+      data-expanded={expanded}
     >
-      <span className={styles.people__avatar} aria-hidden="true">
-        {person.icon}
-      </span>
-      <div className={styles.people__info}>
-        <h3>{person.name}</h3>
-        <p>
-          {person.role} · {personAge} {ageLabel}
-          {person.contactLabel && ` · ${person.contactLabel}`}
-        </p>
-        <p className={styles.people__occupation}>{person.occupation}</p>
-        <div className={styles.people__closeness}>
-          <span>💗 Близость</span>
-          <progress max={100} value={closeness} aria-label={`Близость: ${person.name}`} />
-          <span>{closeness} из 100</span>
+      <div className={styles.people__personHeader} data-interactive={Boolean(onToggle)}>
+        <span className={styles.people__avatar} aria-hidden="true">
+          {person.icon}
+        </span>
+        <div className={styles.people__info}>
+          <h3>{person.name}</h3>
+          <p>
+            {person.role} · {personAge} {ageLabel}
+            {person.contactLabel && ` · ${person.contactLabel}`}
+          </p>
+          <p className={styles.people__occupation}>{person.occupation}</p>
+          <div className={styles.people__closeness} data-low={closeness <= 30}>
+            <span>💗 Близость</span>
+            <progress max={100} value={closeness} aria-label={`Близость: ${person.name}`} />
+            <span>{closeness} из 100</span>
+          </div>
         </div>
+        {onToggle && (
+          <button
+            type="button"
+            className={styles.people__toggle}
+            aria-label={`Действия: ${person.name}`}
+            aria-expanded={expanded}
+            aria-controls={panelId}
+            onClick={onToggle}
+          >
+            <ChevronDown size={18} aria-hidden="true" />
+          </button>
+        )}
       </div>
+      {interactions && (
+        <div id={panelId} hidden={!expanded}>
+          {expanded && <RelationshipActions {...interactions} personId={person.id} />}
+        </div>
+      )}
     </article>
   );
 }
@@ -110,37 +146,55 @@ function serverPeople(people: SimulationFamilyMember[], adult?: AdultLife | null
 }
 
 export default function ClosePeopleTab(props: Props) {
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const { family, friends, deceased, emptyFamily, emptyFriends } = 'family' in props
     ? serverPeople(props.family, props.adult)
     : mockPeople(props);
+  const interactions = 'family' in props ? props.interactions : undefined;
+  const balance = 'family' in props ? props.balance : undefined;
+
+  function renderLivingPerson(person: PresentedPerson) {
+    return (
+      <PersonCard
+        key={person.id}
+        person={person}
+        interactions={interactions}
+        expanded={expandedId === person.id}
+        onToggle={interactions ? () => setExpandedId((id) => id === person.id ? null : person.id) : undefined}
+      />
+    );
+  }
 
   return (
     <section className={styles.people} aria-labelledby="close-people-title">
-      <h2 id="close-people-title">Близкие</h2>
+      <header className={styles.people__header}>
+        <h2 id="close-people-title">Близкие</h2>
+        {balance != null && (
+          <span className={styles.people__balance} aria-label="Доступный баланс">
+            {formatServerMoney(balance, 'RUB')}
+          </span>
+        )}
+      </header>
       <p className={styles.people__subtitle}>Семья и важные люди в твоей жизни</p>
 
       <div className={styles.people__list}>
-        {family.map((person) => (
-          <PersonCard
-            key={person.id}
-            person={person}
-          />
-        ))}
+        {family.map(renderLivingPerson)}
         {emptyFamily && (
           <p className={styles.people__empty}>{emptyFamily}</p>
         )}
       </div>
 
-      <h2 className={styles.people__friendsTitle}>Друзья</h2>
-      {friends.length > 0 ? (
-        friends.map((person) => (
-          <PersonCard
-            key={person.id}
-            person={person}
-          />
-        ))
-      ) : (
-        <p className={styles.people__empty}>{emptyFriends}</p>
+      {(friends.length > 0 || !interactions) && (
+        <>
+          <h2 className={styles.people__friendsTitle}>Друзья</h2>
+          {friends.length > 0 ? (
+            <div className={styles.people__list}>
+              {friends.map(renderLivingPerson)}
+            </div>
+          ) : (
+            <p className={styles.people__empty}>{emptyFriends}</p>
+          )}
+        </>
       )}
 
       {deceased.length > 0 && (
@@ -156,7 +210,11 @@ export default function ClosePeopleTab(props: Props) {
           </div>
         </>
       )}
-      <p className={styles.people__note}>На близость влияют ваши решения в игре</p>
+      {(!interactions || family.length > 0 || friends.length > 0) && (
+        <p className={styles.people__note}>
+          {interactions ? 'Нажми на карточку, чтобы увидеть действия' : 'На близость влияют ваши решения в игре'}
+        </p>
+      )}
     </section>
   );
 }

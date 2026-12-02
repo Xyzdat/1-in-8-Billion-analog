@@ -1,12 +1,13 @@
 import type { CreateSessionRequest, GenerateLocalSessionRequest, Session, SessionSummary } from './sessionTypes.ts';
 import type { BuySpendingItemRequest, Finances, SpendingShop } from './financeTypes.ts';
 import type { BudgetActionRequest, BudgetDataMap, BudgetPage, BudgetSalePreview, BudgetSection } from './budgetTypes.ts';
+import type { RelationshipInteractionRequest, RelationshipInteractions } from './relationshipTypes.ts';
 import { supportedCountries, supportedCountryCodes } from '../data/supportedCountries.ts';
 
 type Validator = (value: unknown) => void;
 
 function fail(): never {
-  throw new Error('Данные не соответствуют Life Backend OpenAPI 0.11.0.');
+  throw new Error('Данные не соответствуют Life Backend OpenAPI 0.12.0.');
 }
 
 function object(fields: Record<string, Validator>): Validator {
@@ -808,4 +809,40 @@ export function validateBudgetAction(data: unknown): asserts data is BudgetActio
     optionId: text(1, 100),
   })(data);
   if (!(data as BudgetActionRequest).optionId.trim()) fail();
+}
+
+const delta = integer(-Number.MAX_SAFE_INTEGER);
+
+export function decodeRelationshipInteractions(data: unknown, personId: string): RelationshipInteractions {
+  object({
+    version: integer(1),
+    personId: enumeration([personId]),
+    available: boolean,
+    reason: nullable(text()),
+    options: array(object({
+      id: text(1, 40),
+      label: text(),
+      description: text(),
+      cost: number(0),
+      currency: enumeration(['RUB']),
+      deferred: boolean,
+      effects: object({
+        closeness: delta,
+        trust: delta,
+        happiness: delta,
+        relationships: delta,
+        partnerSatisfaction: delta,
+        partnerConflict: delta,
+      }),
+    }), 0, 2),
+  })(data);
+  return data as RelationshipInteractions;
+}
+
+export function validateRelationshipInteraction(data: unknown): asserts data is RelationshipInteractionRequest {
+  strictObject({
+    expectedVersion: integer(1),
+    actionId: text(1, 40),
+  })(data);
+  if (!(data as RelationshipInteractionRequest).actionId.trim()) fail();
 }

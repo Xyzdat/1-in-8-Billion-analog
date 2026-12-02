@@ -1,11 +1,14 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { Camera } from 'lucide-react';
 import type { Decision } from '../../mocks/gameChoices';
 import { personLabels } from '../../mocks/lifeEconomy';
 import type { PersonId } from '../../mocks/lifeEconomy';
 import type { DecisionStatEffects } from '../../api/sessionTypes';
 import DecisionEffects from './DecisionEffects';
 import DecisionHeading from './DecisionHeading';
+import { saveDecisionScreenshot } from './saveDecisionScreenshot';
 import styles from './GamePage.module.scss';
 
 type Props = {
@@ -22,6 +25,7 @@ type Props = {
   peopleLabels?: Record<string, string>;
   age: number;
   year: number;
+  sceneRef?: RefObject<SVGSVGElement | null>;
   onChoose: (index: number) => void;
   onAuto: () => void;
   auto?: boolean;
@@ -31,9 +35,12 @@ type Props = {
   failure?: { message: string; retry?: () => void; recoverable?: boolean } | null;
 };
 
-export default function DecisionModal({ decision, peopleLabels, age, year, onChoose, onAuto, auto = false, autoSeconds, onDefer, busy, failure }: Props) {
+export default function DecisionModal({ decision, peopleLabels, age, year, sceneRef, onChoose, onAuto, auto = false, autoSeconds, onDefer, busy, failure }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const restoreFrame = useRef<number | null>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [savingScreenshot, setSavingScreenshot] = useState(false);
+  const [screenshotFailed, setScreenshotFailed] = useState(false);
 
   useLayoutEffect(() => {
     if (restoreFrame.current !== null) {
@@ -69,6 +76,21 @@ export default function DecisionModal({ decision, peopleLabels, age, year, onCho
     };
   }, []);
 
+  async function captureScreenshot() {
+    const content = contentRef.current;
+    if (!content || savingScreenshot) return;
+
+    setScreenshotFailed(false);
+    setSavingScreenshot(true);
+    try {
+      await saveDecisionScreenshot(content, year, sceneRef?.current);
+    } catch {
+      setScreenshotFailed(true);
+    } finally {
+      setSavingScreenshot(false);
+    }
+  }
+
   return createPortal(
     <dialog
       ref={ref}
@@ -80,7 +102,7 @@ export default function DecisionModal({ decision, peopleLabels, age, year, onCho
         if (auto && !busy && !failure) onAuto();
       }}
     >
-      <div className={styles.game__decisionContent}>
+      <div ref={contentRef} className={styles.game__decisionContent}>
         <DecisionHeading
           title={decision.title}
           text={decision.text}
@@ -88,7 +110,26 @@ export default function DecisionModal({ decision, peopleLabels, age, year, onCho
           age={age}
           year={year}
           onDefer={onDefer}
+          screenshotAction={(
+            <button
+              type="button"
+              className={styles.game__screenshot}
+              aria-label="Сохранить скриншот события"
+              title="Сохранить скриншот события"
+              aria-busy={savingScreenshot}
+              disabled={savingScreenshot}
+              onClick={captureScreenshot}
+            >
+              <Camera size={18} aria-hidden="true" />
+            </button>
+          )}
         />
+
+        {screenshotFailed && (
+          <p role="status" data-screenshot-ignore>
+            Не удалось сохранить скриншот. Попробуйте ещё раз.
+          </p>
+        )}
 
         {decision.options.map((option, index) => (
           <button
@@ -132,7 +173,7 @@ export default function DecisionModal({ decision, peopleLabels, age, year, onCho
 
         {/* {busy && <p role="status">Сохраняем решение…</p>} */}
         {failure && (
-          <div>
+          <div data-screenshot-ignore>
             <p role="alert">{failure.message}</p>
             {failure.retry && (
               <button type="button" className={styles.game__autoChoice} onClick={failure.retry}>
@@ -142,7 +183,7 @@ export default function DecisionModal({ decision, peopleLabels, age, year, onCho
           </div>
         )}
         {auto && autoSeconds != null && !busy && !failure && (
-          <p className={styles.game__muted} role="status" aria-live="polite">
+          <p className={styles.game__muted} role="status" aria-live="polite" data-screenshot-ignore>
             Автовыбор первого варианта через {autoSeconds} с
           </p>
         )}
@@ -151,6 +192,7 @@ export default function DecisionModal({ decision, peopleLabels, age, year, onCho
           className={styles.game__autoChoice}
           onClick={onAuto}
           disabled={busy || Boolean(failure)}
+          data-screenshot-ignore
         >
           {auto ? 'Отменить «Автовыбор»' : 'Включить «Автовыбор»'}
         </button>

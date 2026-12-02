@@ -6,6 +6,7 @@ import type { CharacterChanges, Session, YearFocusId } from '../api/sessionTypes
 import type { SessionCommand } from '../api/sessions';
 import type { BuySpendingItemRequest } from '../api/financeTypes';
 import type { BudgetActionRequest, BudgetOutcome } from '../api/budgetTypes';
+import type { RelationshipInteractionOption } from '../api/relationshipTypes';
 import { prepareSessionMutation } from './sessionMutation';
 
 const activeSessionKey = 'life.activeServerSession';
@@ -28,7 +29,7 @@ function readActiveId() {
 }
 
 function unavailableSave(error: unknown) {
-  return error instanceof ApiError && error.status === 404;
+  return error instanceof ApiError && error.status === 404 && error.code !== 'RELATIVE_NOT_FOUND';
 }
 
 function lostConnection(error: unknown) {
@@ -199,7 +200,8 @@ export function useServerLife() {
           setNotice(review
             ? `${errorMessage(new ApiError('', 'http', 409, { code: result.rejectedCode }))} Сохранение обновлено.`
             : ['BIRTH_CONFIGURATION_LOCKED', 'BIRTH_CUSTOMIZATION_UNSUPPORTED', 'CHARACTER_FIELDS_READ_ONLY',
-              'FOCUS_UNSUPPORTED', 'FOCUS_UNAVAILABLE', 'IDEMPOTENCY_CONFLICT'].includes(result.rejectedCode)
+              'FOCUS_UNSUPPORTED', 'FOCUS_UNAVAILABLE', 'IDEMPOTENCY_CONFLICT',
+              'INTERACTION_UNAVAILABLE', 'INTERACTIONS_UNSUPPORTED'].includes(result.rejectedCode)
               ? `${errorMessage(new ApiError('', 'http', 409, { code: result.rejectedCode }))} Сохранение обновлено.`
               : `${errorMessage(new ApiError('Сохранение обновлено.', 'http', 409, { code: result.rejectedCode }))} Проверьте актуальные данные перед подтверждением.`);
           if (result.session.state.status === 'COMPLETE') onSuccess?.(result.session);
@@ -262,6 +264,21 @@ export function useServerLife() {
     });
   }
 
+  function interactWithRelative(personId: string, option: RelationshipInteractionOption, expectedVersion: number) {
+    if (session?.provider !== 'local' || session.state.status !== 'ACTIVE' || session.state.pendingDecision
+      || session.version !== expectedVersion || !session.simulation?.family.some((person) => person.id === personId && person.alive)) return;
+
+    mutate((current) => sessionsApi.prepareRelationshipInteraction(current.id, personId, {
+      expectedVersion,
+      actionId: option.id,
+    }), () => {
+      setResourceRevision((previous) => previous + 1);
+      if (option.deferred) {
+        setNotice('Сообщение отправлено. Ответ может появиться в летописи после следующих игровых шагов.');
+      }
+    });
+  }
+
   function reset() {
     if (request.current) {
       return false;
@@ -281,7 +298,11 @@ export function useServerLife() {
     }
   }
 
-  return { session, busy, failure, notice, resourceRevision, decisionReviewRequired, connect, generate, advance, answer, editCharacter, changeFocus, purchase, manageBudget, reset, refresh };
+  return {
+    session, busy, failure, notice, resourceRevision, decisionReviewRequired,
+    connect, generate, advance, answer, editCharacter, changeFocus, purchase, manageBudget,
+    interactWithRelative, reset, refresh,
+  };
 }
 
 export type ServerLife = ReturnType<typeof useServerLife>;

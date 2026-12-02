@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
-import type { FamilySceneInput } from '../../game/familyScene';
 import { getGameScene } from '../../game/lifeBackdrop';
 import type { LifeBackdrop } from '../../game/lifeBackdrop';
 import type { CareerPath } from '../../mocks/lifeEconomy';
 import FamilyScene from './FamilyScene';
+import type { FamilySceneProps } from './FamilyScene';
 import styles from './GameScene.module.scss';
 
 const hintTime = 7000;
@@ -17,13 +17,21 @@ const labels: Record<LifeBackdrop, string> = {
   retirement: 'Отдых',
 };
 
-type Props = Omit<FamilySceneInput, 'backdrop' | 'skinTones'> & { mockCareer?: CareerPath };
+type Props = Omit<FamilySceneProps, 'backdrop' | 'skinTones'> & {
+  mockCareer?: CareerPath;
+};
 
 export default function GameScene({ mockCareer, ...scene }: Props) {
   const { automatic, options } = getGameScene(scene.age, scene.adult, mockCareer);
-  const [selection, setSelection] = useState<{ automatic: LifeBackdrop; backdrop: LifeBackdrop }>({
+  const ownsHouse = scene.property?.includes('house');
+  const [selection, setSelection] = useState<{
+    automatic: LifeBackdrop;
+    backdrop: LifeBackdrop;
+    ownsHouse: boolean | undefined;
+  }>({
     automatic,
     backdrop: automatic,
+    ownsHouse,
   });
   const [open, setOpen] = useState(false);
   const [hintDismissed, setHintDismissed] = useState(false);
@@ -33,10 +41,11 @@ export default function GameScene({ mockCareer, ...scene }: Props) {
   const hintId = useId();
   const showHint = options.includes('school') && !hintDismissed;
   const keepSelection = selection.automatic === automatic && options.includes(selection.backdrop);
-  const backdrop = keepSelection ? selection.backdrop : automatic;
+  const housePurchased = selection.ownsHouse === false && ownsHouse;
+  const backdrop = housePurchased ? 'home' : keepSelection ? selection.backdrop : automatic;
 
-  if (!keepSelection) {
-    setSelection({ automatic, backdrop: automatic });
+  if (!keepSelection || selection.ownsHouse !== ownsHouse) {
+    setSelection({ automatic, backdrop, ownsHouse });
   }
 
   useEffect(() => {
@@ -121,7 +130,7 @@ export default function GameScene({ mockCareer, ...scene }: Props) {
               className={styles.gameScene__option}
               aria-pressed={option === backdrop}
               onClick={() => {
-                setSelection({ automatic, backdrop: option });
+                setSelection({ automatic, backdrop: option, ownsHouse });
                 closeMenu();
               }}
             >

@@ -1,16 +1,22 @@
 import { useEffect, useMemo } from 'react';
+import type { Ref } from 'react';
 import { buildFamilyScene, familySceneSize } from '../../game/familyScene';
 import type { FamilySceneInput } from '../../game/familyScene';
 import { familySpriteLayers } from '../../data/familySpriteLayers';
 import { getFamilyAgeColors } from '../../game/familyAppearance';
 import { useFamilySkinMemory } from '../../game/useFamilySkinMemory';
 import type { LifeBackdrop } from '../../game/lifeBackdrop';
+import type { SceneProperty } from '../../game/propertyScene';
 import homeBackground from '../../assets/birth-scene/pixel-prototype/background.png';
 import schoolBackground from '../../assets/life-backgrounds/school.jpg';
 import campusBackground from '../../assets/life-backgrounds/campus.jpg';
 import workBackground from '../../assets/life-backgrounds/work.jpg';
 import parkBackground from '../../assets/life-backgrounds/park.jpg';
 import retirementBackground from '../../assets/life-backgrounds/retirement.jpg';
+import houseBackground from '../../assets/life-backgrounds/property/house-yard.png';
+import bicycle from '../../assets/life-backgrounds/property/bicycle.png';
+import motorcycle from '../../assets/life-backgrounds/property/motorcycle.png';
+import laptop from '../../assets/life-backgrounds/property/laptop.png';
 import styles from './FamilyScene.module.scss';
 
 const backgrounds: Record<LifeBackdrop, { image: string; label: string }> = {
@@ -20,6 +26,18 @@ const backgrounds: Record<LifeBackdrop, { image: string; label: string }> = {
   work: { image: workBackground, label: 'Рабочее помещение' },
   park: { image: parkBackground, label: 'Прогулка в парке' },
   retirement: { image: retirementBackground, label: 'Отдых на садовой террасе' },
+};
+
+const house = { image: houseBackground, label: 'Загородный дом' };
+const objects = [
+  { id: 'bicycle', label: 'Велосипед', image: bicycle, x: 25, y: 101, width: 42, height: 26 },
+  { id: 'motorcycle', label: 'Мотоцикл', image: motorcycle, x: 185, y: 98, width: 48, height: 29 },
+  { id: 'laptop', label: 'Ноутбук', image: laptop, x: 149, y: 98, width: 30, height: 29 },
+] as const;
+
+export type FamilySceneProps = FamilySceneInput & {
+  sceneRef?: Ref<SVGSVGElement>;
+  property?: readonly SceneProperty[];
 };
 
 function FamilyAgeDetails({ elder, nativeLeft, shade }: { elder: boolean; nativeLeft: boolean; shade: string }) {
@@ -35,8 +53,8 @@ function FamilyAgeDetails({ elder, nativeLeft, shade }: { elder: boolean; native
 }
 
 export default function FamilyScene({
-  settings, age, family, birth, mock, sessionId, countryCode, adult, backdrop = 'home',
-}: FamilySceneInput) {
+  settings, age, family, birth, mock, sessionId, countryCode, adult, backdrop = 'home', sceneRef, property,
+}: FamilySceneProps) {
   const { name, gender, family: familyType, siblings, country } = settings;
   const { tones, remember } = useFamilySkinMemory(sessionId);
   const people = useMemo(() => buildFamilyScene({
@@ -56,19 +74,24 @@ export default function FamilyScene({
     remember(Object.fromEntries(people.map((person) => [person.id, person.appearance.skinId])));
   }, [people, remember]);
 
-  const background = backgrounds[backdrop];
+  const ownHome = backdrop === 'home' && property?.includes('house');
+  const background = ownHome ? house : backgrounds[backdrop];
+  const belongings = backdrop === 'home' ? objects.filter((object) => property?.includes(object.id)) : [];
+  const sceneLabels = [...people.map((person) => person.label), ...belongings.map((item) => item.label)];
 
   return (
     <svg
+      ref={sceneRef}
       className={styles.familyScene}
       viewBox={`0 0 ${familySceneSize.width} ${familySceneSize.height}`}
       preserveAspectRatio="xMidYMid slice"
       role="img"
-      aria-label={`${background.label}: ${people.map((person) => person.label).join(', ')}`}
+      aria-label={`${background.label}: ${sceneLabels.join(', ')}`}
       data-life-backdrop={backdrop}
     >
       <image
         href={background.image}
+        data-scene-property={ownHome ? 'house' : undefined}
         width={familySceneSize.width}
         height={familySceneSize.height}
         preserveAspectRatio="xMidYMid slice"
@@ -114,6 +137,18 @@ export default function FamilyScene({
           </g>
         );
       })}
+      {belongings.map(({ id, image, x, y, width, height }) => (
+        <image
+          key={id}
+          href={image}
+          x={x}
+          y={y}
+          width={width}
+          height={height}
+          data-scene-property={id}
+          aria-hidden="true"
+        />
+      ))}
     </svg>
   );
 }

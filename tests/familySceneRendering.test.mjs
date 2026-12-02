@@ -8,6 +8,7 @@ import { adultSession } from './fixtures/adultSession.mjs';
 import { getFamilyAgeColors, getFamilyAppearance, withFamilySkin } from '../src/game/familyAppearance.ts';
 import { resolveFamilySkinTones } from '../src/game/familySkin.ts';
 import { getGameScene, getLifeBackdrop } from '../src/game/lifeBackdrop.ts';
+import { getOwnedSceneProperty } from '../src/game/propertyScene.ts';
 
 let vite;
 let initialSettings;
@@ -136,6 +137,36 @@ test('the scene menu unlocks school at seven and shows a hint beside its button'
   assert.match(school, /role="status">Можно поменять окружение/);
   assert.match(school, /data-person-id="classmate:[^"]+"/);
   assert.doesNotMatch(school, /data-person-id="birth:/);
+});
+
+test('home uses only owned property and keeps items out of other scenes', async () => {
+  const { default: FamilyScene } = await vite.ssrLoadModule('/src/components/gamePage/FamilyScene.tsx');
+  const purchases = [
+    { categoryId: 'property', itemId: 'house', status: 'PURCHASED' },
+    { categoryId: 'property', itemId: 'bicycle', status: 'PURCHASED' },
+    { categoryId: 'property', itemId: 'motorcycle', status: 'SOLD' },
+    { categoryId: 'property', itemId: 'laptop', status: 'PURCHASED' },
+  ];
+  const property = getOwnedSceneProperty(undefined, purchases);
+  const render = (backdrop, owned) => renderToStaticMarkup(createElement(FamilyScene, {
+    settings: { name: 'Герой' },
+    age: 30,
+    backdrop,
+    property: owned,
+  }));
+  const home = render('home', property);
+  for (const id of ['house', 'bicycle', 'laptop']) {
+    assert(home.includes(`data-scene-property="${id}"`), id);
+  }
+  assert.match(home, /Загородный дом: Герой, Велосипед, Ноутбук/);
+  assert.doesNotMatch(home, /motorcycle\.png/);
+  assert.doesNotMatch(render('work', property), /data-scene-property/);
+  purchases[0].status = 'SOLD';
+  const afterSale = render('home', getOwnedSceneProperty(undefined, purchases));
+  assert.match(afterSale, /pixel-prototype\/background\.png/);
+  assert.doesNotMatch(afterSale, /house-yard\.png/);
+  assert.deepEqual(getOwnedSceneProperty([{ section: 'property', itemId: 'motorcycle' }]), ['motorcycle']);
+  assert.equal(getOwnedSceneProperty(undefined, null), undefined);
 });
 
 test('the adult scene menu offers only current activities and supports simultaneous work and study', () => {

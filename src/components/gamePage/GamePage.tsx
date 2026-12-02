@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import type { CSSProperties, MouseEvent, ReactNode } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import type { CSSProperties, MouseEvent, ReactNode, RefObject } from 'react';
 import type { CharacterSettings, CharacterStats as InitialCharacterStats } from '../../types/character';
 import { character } from '../../mocks/mockData';
 import { gameDefaults, statLabels } from '../../mocks/lifeEvents';
@@ -15,6 +15,7 @@ import type { PresentedLifeEvent } from '../../game/serverPresentation';
 import { sessionsApi } from '../../api';
 import { useSessionResource } from '../../game/useSessionResource';
 import { useLifeFavorites } from '../../game/useLifeFavorites';
+import { getOwnedSceneProperty } from '../../game/propertyScene';
 import LifeSlideshow from '../lifeSlideshow/LifeSlideshow';
 import RollingNumber from '../rollingNumber/RollingNumber';
 import EventConsequences from './EventConsequences';
@@ -60,7 +61,7 @@ type GameViewProps = {
   serverFocus?: { focus: SessionYearFocus; disabled: boolean; onChange: (id: YearFocusId) => void };
   sessionId?: string;
   completionMessage?: string;
-  decisionDialog?: ReactNode;
+  decisionDialog?: (sceneRef: RefObject<SVGSVGElement | null>) => ReactNode;
   requestStatus?: ReactNode;
   credit?: ReactNode;
   onRestart: () => void;
@@ -158,15 +159,20 @@ function LifeHistory({ events, birthText, peopleLabels, sessionId }: {
 }
 
 function GameView({ settings, birthYear, game, local, serverFinances, serverFamily, serverBirthDetails, birthCountryCode, serverAdult, serverFocus, sessionId, completionMessage, decisionDialog, requestStatus, credit, onRestart }: GameViewProps) {
+  const sceneRef = useRef<SVGSVGElement>(null);
+  const decision = decisionDialog?.(sceneRef);
   const [showFamily, setShowFamily] = useState(false);
   const [tab, setTab] = useState<Tab>('Летопись');
   const [shop, setShop] = useState<{ section: ShopSection; itemId?: string } | null>(null);
-  const purchases = local?.game.purchases ?? [];
+  const localPurchases = local?.game.purchases;
+  const serverPurchases = serverFinances?.resource.data?.purchases;
+  const property = useMemo(() => getOwnedSceneProperty(localPurchases, serverPurchases), [localPurchases, serverPurchases]);
+  const purchases = localPurchases ?? [];
   const lastMove = [...purchases].reverse().find((purchase) => purchase.section === 'city' || purchase.section === 'country');
   const location = lastMove
     ? getShopItems(lastMove.section, lastMove.country).find((item) => item.id === lastMove.itemId)?.location
     : undefined;
-  const ownedHouse = purchases.some((purchase) => purchase.itemId === 'house');
+  const ownedHouse = property?.includes('house');
   const serverLocation = serverFinances?.resource.data?.location;
   const currentSettings = {
     ...settings,
@@ -202,7 +208,7 @@ function GameView({ settings, birthYear, game, local, serverFinances, serverFami
         </div>
         <YearProgress
           value={game.progress}
-          paused={game.paused || game.complete || Boolean(decisionDialog)}
+          paused={game.paused || game.complete || Boolean(decision)}
         />
       </section>
 
@@ -246,6 +252,7 @@ function GameView({ settings, birthYear, game, local, serverFinances, serverFami
       <section className={styles.game__family}>
         <GameScene
           key={sessionId}
+          sceneRef={sceneRef}
           settings={settings}
           age={game.age}
           mockCareer={local?.game.events.filter((event) => event.career).at(-1)?.career}
@@ -255,6 +262,7 @@ function GameView({ settings, birthYear, game, local, serverFinances, serverFami
           sessionId={sessionId}
           countryCode={birthCountryCode}
           adult={serverAdult}
+          property={property}
         />
         <button
           type="button"
@@ -393,7 +401,14 @@ function GameView({ settings, birthYear, game, local, serverFinances, serverFami
             closeness={local.game.closeness}
           />
         ) : serverFamily ? (
-          <ClosePeopleTab family={serverFamily} adult={serverAdult} />
+          <ClosePeopleTab
+            family={serverFamily}
+            adult={serverAdult}
+            interactions={serverFinances}
+            balance={serverFinances?.resource.data?.currency === 'RUB'
+              ? serverFinances.resource.data.summary.availableBalance
+              : null}
+          />
         ) : (
           <UnavailableSection title="Близкие" />
         )
@@ -409,7 +424,7 @@ function GameView({ settings, birthYear, game, local, serverFinances, serverFami
       )}
 
       {credit && <section className={styles.game__card}>{credit}</section>}
-      {decisionDialog}
+      {decision}
 
       {shop && local && (
         <SpendingPanel
@@ -457,9 +472,10 @@ function LocalSimulation({ settings, stats, onRestart }: Pick<Props, 'settings' 
       game={game}
       local={{ game, settings }}
       onRestart={onRestart}
-      decisionDialog={game.decision && (
+      decisionDialog={(sceneRef) => game.decision && (
         <DecisionModal
           key={game.decision.id}
+          sceneRef={sceneRef}
           decision={game.decision}
           age={game.age}
           year={birthYear + game.age}
@@ -545,9 +561,10 @@ function ServerSimulation({ session, server, onRestart, onCompleted }: {
         requestStatus={!decision && (
           <RequestStatus busy={false} failure={failure} notice={server.notice} />
         )}
-        decisionDialog={decision && !clock.complete && (
+        decisionDialog={(sceneRef) => decision && !clock.complete && (
           <DecisionModal
             key={decision.id}
+            sceneRef={sceneRef}
             decision={toServerDecision(decision, state.history)}
             peopleLabels={Object.fromEntries((session.simulation?.family ?? []).map((person) => [person.id, person.name]))}
             age={state.age}

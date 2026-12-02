@@ -2,6 +2,7 @@ import type { createApiClient } from './client.ts';
 import type { CharacterChanges, CreateSessionRequest, GenerateLocalSessionRequest, Session, YearFocusId } from './sessionTypes.ts';
 import type { BuySpendingItemRequest } from './financeTypes.ts';
 import type { BudgetActionRequest, BudgetSection } from './budgetTypes.ts';
+import type { RelationshipInteractionRequest } from './relationshipTypes.ts';
 import {
   decodeEmpty,
   decodeHealth,
@@ -11,7 +12,9 @@ import {
   decodeSpendingShop,
   decodeBudgetPage,
   decodeBudgetSalePreview,
+  decodeRelationshipInteractions,
   validateBudgetAction,
+  validateRelationshipInteraction,
   validatePurchase,
   validateCreateSession,
   validateGenerateLocalSession,
@@ -44,6 +47,11 @@ export function createSessionsApi(client: ReturnType<typeof createApiClient>) {
   function sessionPath(id: string) {
     validateUuid(id);
     return `/v1/sessions/${id}`;
+  }
+
+  function relationshipPath(id: string, personId: string) {
+    if (!personId.trim() || personId === '.' || personId === '..') throw new Error('Некорректный ID близкого.');
+    return `${sessionPath(id)}/relationships/${encodeURIComponent(personId)}/interactions`;
   }
 
   function command(path: string, body: unknown, method: 'POST' | 'PATCH' = 'POST'): SessionCommand {
@@ -125,6 +133,16 @@ export function createSessionsApi(client: ReturnType<typeof createApiClient>) {
     prepareBudgetAction(id: string, request: BudgetActionRequest) {
       validateBudgetAction(request);
       return command(`${sessionPath(id)}/budget/actions`, request);
+    },
+    async getRelationshipInteractions(id: string, personId: string, signal?: AbortSignal) {
+      const path = relationshipPath(id, personId);
+      signal?.throwIfAborted();
+      await ensureGuest();
+      return client.request(path, { signal, decode: (data) => decodeRelationshipInteractions(data, personId) });
+    },
+    prepareRelationshipInteraction(id: string, personId: string, request: RelationshipInteractionRequest) {
+      validateRelationshipInteraction(request);
+      return command(relationshipPath(id, personId), request);
     },
     prepareGenerateSession() {
       return command('/v1/sessions/generated', {});

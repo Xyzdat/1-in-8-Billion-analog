@@ -25,6 +25,9 @@ export const localEngineErrorMessages: Readonly<Record<string, string>> = {
   JOB_CHANGED: 'Место работы изменилось. Проверьте актуальные данные.',
   ASSET_UNAVAILABLE: 'Имущество больше недоступно для продажи. Список обновлён.',
   INVALID_BUDGET_ACTION: 'Не удалось выполнить финансовое действие. Проверьте выбранный вариант.',
+  INTERACTION_UNAVAILABLE: 'Условия изменились. Проверьте обновлённые действия.',
+  INTERACTIONS_UNSUPPORTED: 'Действия с близкими недоступны для этого сохранения.',
+  RELATIVE_NOT_FOUND: 'Этот близкий больше недоступен.',
 };
 
 export class ApiError extends Error {

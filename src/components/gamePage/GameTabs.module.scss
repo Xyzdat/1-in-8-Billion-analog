@@ -17,6 +17,29 @@ $soft: #f3f4fc;
     font-weight: 800;
   }
 
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 4px;
+
+    h2 {
+      margin: 0;
+      font-size: 26px;
+    }
+  }
+
+  &__balance {
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: #e8ebfb;
+    color: $ink;
+    font-size: 16px;
+    font-weight: 800;
+    text-align: right;
+  }
+
   &__subtitle {
     margin-bottom: 14px !important;
     color: $muted;
@@ -30,17 +53,58 @@ $soft: #f3f4fc;
   }
 
   &__person {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 109px;
-    padding: 12px;
-    border-radius: 18px;
-    background: $soft;
+    border: 1px solid transparent;
+    border-radius: 20px;
+    background: #f1f2fb;
+
+    &[data-expanded='true'] {
+      border-color: #d8dff8;
+      background: #ebedfb;
+    }
 
     &--deceased {
       opacity: 0.65;
       filter: grayscale(0.8);
+    }
+  }
+
+  &__personHeader {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    min-height: 109px;
+    padding: 14px;
+
+    &[data-interactive='true'] h3 {
+      padding-right: 22px;
+    }
+  }
+
+  &__toggle {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    justify-content: flex-end;
+    width: 100%;
+    padding: 11px 12px;
+    border: 0;
+    border-radius: 18px;
+    background: transparent;
+    color: $ink;
+
+    svg {
+      transition: transform 180ms ease;
+    }
+
+    &[aria-expanded='true'] svg {
+      transform: rotate(180deg);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      svg {
+        transition: none;
+      }
     }
   }
 
@@ -93,6 +157,104 @@ $soft: #f3f4fc;
       min-width: 24px;
       height: 7px;
     }
+
+    &[data-low='true'] {
+      progress::-webkit-progress-value {
+        background: #ff8749;
+      }
+
+      progress::-moz-progress-bar {
+        background: #ff8749;
+      }
+    }
+  }
+
+  &__actions {
+    display: grid;
+    gap: 12px;
+    margin: 0 16px;
+    padding: 12px 0 16px;
+    border-top: 1px solid #dfe4f8;
+
+    h4 {
+      margin: 0;
+      color: #414e88;
+      font-size: 15px;
+      font-weight: 800;
+    }
+  }
+
+  &__actionList {
+    display: grid;
+    gap: 12px;
+  }
+
+  &__action {
+    display: grid;
+    gap: 4px;
+
+    > button {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      min-height: 48px;
+      padding: 7px 12px;
+      border: 2px solid #4d7aff;
+      border-radius: 14px;
+      background: #ffffff;
+      color: #243579;
+      font-size: 15px;
+      font-weight: 800;
+      text-align: left;
+
+      &:hover:not(:disabled) {
+        background: #f3f5ff;
+      }
+
+      &:disabled {
+        border-color: transparent;
+        background: #dfe3f4;
+        color: $text;
+        cursor: default;
+      }
+    }
+
+    > p {
+      color: $text;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+  }
+
+  &__price {
+    white-space: nowrap;
+  }
+
+  &__effects {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 8px;
+    color: #414e88;
+    font-size: 12px;
+  }
+
+  &__actionFeedback {
+    display: grid;
+    gap: 4px;
+    color: $text;
+    font-size: 13px;
+    line-height: 1.4;
+
+    button {
+      justify-self: start;
+      padding: 4px 0;
+      border: 0;
+      background: transparent;
+      color: #355bc7;
+      font-weight: 800;
+    }
   }
 
   &__friendsTitle,
@@ -104,7 +266,6 @@ $soft: #f3f4fc;
     margin-top: 12px !important;
     color: $muted;
     font-size: 12px;
-    text-align: center;
   }
 
   &__empty {
@@ -120,7 +281,7 @@ $soft: #f3f4fc;
     padding-right: 14px;
     padding-left: 14px;
 
-    &__person {
+    &__personHeader {
       gap: 8px;
       padding: 10px;
     }
